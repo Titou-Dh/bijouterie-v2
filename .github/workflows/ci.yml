@@ -69,16 +69,19 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: bijouterie_test
-          POSTGRES_USER: postgres
+          POSTGRES_DB: bijouterie
+          POSTGRES_USER: bijouterie
           POSTGRES_PASSWORD: gO+cbD+AamqHVbOgRTijjUx2WdJrs5QJ9d2iGVjx5Wk=
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d bijouterie_test"
+          --health-cmd "pg_isready -U bijouterie -d bijouterie"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://bijouterie:gO+cbD+AamqHVbOgRTijjUx2WdJrs5QJ9d2iGVjx5Wk=@localhost:5432/bijouterie
 
     steps:
       - name: Checkout
@@ -96,7 +99,7 @@ jobs:
         run: bunx prisma generate
 
       - name: Push database schema
-        run: bunx prisma db push --skip-generate
+        run: bunx prisma db push
 
       - name: Build application
         run: bun run build
