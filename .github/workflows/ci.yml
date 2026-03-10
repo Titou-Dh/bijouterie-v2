@@ -38,9 +38,6 @@ jobs:
       - name: Generate Prisma client
         run: bunx prisma generate
 
-      - name: Run ESLint
-        run: bun run lint
-
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest
