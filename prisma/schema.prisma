@@ -1,0 +1,202 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Enums ──────────────────────────────────────────
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Karat {
+  K9
+  K18
+}
+
+enum AuditAction {
+  USER_CREATED
+  USER_UPDATED
+  USER_DELETED
+  PRODUCT_CREATED
+  PRODUCT_UPDATED
+  PRODUCT_DELETED
+  PRODUCT_ARCHIVED
+  PRODUCT_UNARCHIVED
+  CATEGORY_CREATED
+  CATEGORY_UPDATED
+  CATEGORY_DELETED
+  SALE_CREATED
+  DAMAGED_ITEM_CREATED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  PASSWORD_CHANGED
+  STOCK_MODIFIED
+  SETTINGS_UPDATED
+}
+
+// ─── User ───────────────────────────────────────────
+
+model User {
+  id             String    @id @default(cuid())
+  username       String    @unique
+  email          String    @unique
+  name           String
+  hashedPassword String
+  role           Role      @default(USER)
+  active         Boolean   @default(true)
+  avatarUrl      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  sales          Sale[]
+  damagedItems   DamagedItem[]
+  auditLogs      AuditLog[]
+  passwordResets PasswordResetToken[]
+
+  @@index([role])
+  @@index([email])
+}
+
+// ─── Category ───────────────────────────────────────
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+
+  @@index([name])
+}
+
+// ─── Product ────────────────────────────────────────
+
+model Product {
+  id               String    @id @default(cuid())
+  serialNumber     String    @unique
+  description      String
+  quantity         Int       @default(0)
+  purchasePrice    Float
+  salePrice        Float?
+  weight           Float     // weight in grams
+  karat            Karat
+  imageUrl         String?
+  lowStockThreshold Int      @default(5)
+  archived         Boolean   @default(false)
+  archivedAt       DateTime?
+  categoryId       String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  category         Category  @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  saleItems        SaleItem[]
+
+  @@index([serialNumber])
+  @@index([categoryId])
+  @@index([karat])
+  @@index([archived])
+}
+
+// ─── Sale ───────────────────────────────────────────
+
+model Sale {
+  id          String    @id @default(cuid())
+  totalAmount Float
+  userId      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items       SaleItem[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ─── SaleItem ───────────────────────────────────────
+
+model SaleItem {
+  id            String   @id @default(cuid())
+  saleId        String
+  productId     String
+  quantity      Int
+  unitPrice     Float
+  totalPrice    Float
+  // Snapshot fields for historical record
+  serialNumber  String
+  description   String
+  karat         Karat
+  weight        Float
+  categoryName  String
+  createdAt     DateTime @default(now())
+
+  sale          Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@index([productId])
+  @@index([createdAt])
+}
+
+// ─── DamagedItem ────────────────────────────────────
+
+model DamagedItem {
+  id            String   @id @default(cuid())
+  description   String
+  quantity      Int
+  purchasePrice Float
+  notes         String?
+  date          DateTime @default(now())
+  userId        String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([date])
+}
+
+// ─── PasswordResetToken ─────────────────────────────
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+// ─── AuditLog ───────────────────────────────────────
+
+model AuditLog {
+  id         String      @id @default(cuid())
+  action     AuditAction
+  entityType String
+  entityId   String?
+  details    String?     // JSON string for additional context
+  userId     String?
+  ipAddress  String?
+  createdAt  DateTime    @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([userId])
+  @@index([createdAt])
+  @@index([entityType])
+}

@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bijouterie
+      POSTGRES_USER: bijouterie
+      POSTGRES_PASSWORD: gO+cbD+AamqHVbOgRTijjUx2WdJrs5QJ9d2iGVjx5Wk=
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bijouterie"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://bijouterie:bijouterie_secret@db:5432/bijouterie?schema=public
+      NEXTAUTH_SECRET: change-this-to-a-random-secret-in-production
+      NEXTAUTH_URL: http://localhost:3000
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Run migrations and seed (one-off)
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: sh -c "bunx prisma migrate deploy && bun run db:seed"
+    environment:
+      DATABASE_URL: postgresql://bijouterie:bijouterie_secret@db:5432/bijouterie?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles:
+      - setup
+
+volumes:
+  postgres_data:
